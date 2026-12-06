@@ -43,18 +43,22 @@ def luhn_check_digit(body: str) -> str:
     return str((10 - total % 10) % 10)
 
 
-def saudi_id_kind(value: str) -> Optional[str]:
-    """Classify a 10-digit Saudi ID: 'national_id' (leads with 1), 'iqama'
-    (leads with 2), or None. Applies the Luhn checksum commonly implemented
-    for these numbers; about 1 in 10 random 10-digit numbers passes it by
-    chance, which is why detections carry a confidence level."""
-    if len(value) != 10 or not _ascii_digits(value) or not luhn_valid(value):
+def saudi_id_structure(value: str) -> Optional[str]:
+    """Classify by shape alone: 10 ASCII digits, 'national_id' if it leads
+    with 1, 'iqama' if it leads with 2. Ignores the checksum."""
+    if len(value) != 10 or not _ascii_digits(value):
         return None
-    if value[0] == "1":
-        return "national_id"
-    if value[0] == "2":
-        return "iqama"
-    return None
+    return {"1": "national_id", "2": "iqama"}.get(value[0])
+
+
+def saudi_id_kind(value: str) -> Optional[str]:
+    """saudi_id_structure() that also requires the Luhn checksum commonly
+    implemented for these numbers. About 1 in 10 random 10-digit numbers
+    passes it by chance, and no authoritative source for the check digit was
+    found, so detection treats a failed checksum as low confidence rather
+    than as proof the number is not an ID."""
+    kind = saudi_id_structure(value)
+    return kind if kind is not None and luhn_valid(value) else None
 
 
 def _iban_to_int(s: str) -> int:

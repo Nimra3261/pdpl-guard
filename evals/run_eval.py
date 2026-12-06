@@ -115,9 +115,22 @@ def main() -> int:
         n = rng.choice("12") + rand_digits(rng, 9)
         flagged += bool(detect(f"ref {n}"))
         flagged_high += bool(detect(f"ref {n}", min_confidence="high"))
-    print(f"\nrandom 10-digit numbers starting 1/2 flagged: {flagged / trials:.1%} (any confidence), "
+    print(f"\nrandom 10-digit numbers starting 1/2 flagged: {flagged / trials:.1%} (default), "
           f"{flagged_high / trials:.1%} (high confidence only)")
     if flagged_high != 0:
+        ok = False
+
+    # IDs that fail the checksum: hidden by default, reported when the caller
+    # opts in with min_confidence="low" (recall over precision).
+    broken_default = broken_low = 0
+    for _ in range(trials):
+        valid = make_id(rng.choice("12"), rand_digits(rng, 8))
+        broken = valid[:-1] + str((int(valid[-1]) + 1 + rng.randint(0, 8)) % 10)
+        broken_default += bool(detect(f"id {broken}"))
+        broken_low += bool(detect(f"id {broken}", min_confidence="low"))
+    print(f"checksum-failing ID-shaped numbers flagged: {broken_default / trials:.1%} (default), "
+          f"{broken_low / trials:.1%} (min_confidence=low)")
+    if broken_default != 0 or broken_low != trials:
         ok = False
 
     print("\nPASS" if ok else "\nFAIL")

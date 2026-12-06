@@ -28,6 +28,15 @@ def test_distinct_values_get_distinct_placeholders():
     assert "[SA_NATIONAL_ID_1]" in result.text and "[SA_NATIONAL_ID_2]" in result.text
 
 
+def test_min_confidence_low_redacts_an_id_that_fails_the_checksum():
+    bad = NATIONAL_ID[:-1] + str((int(NATIONAL_ID[-1]) + 1) % 10)
+    text = f"My ID is {bad}"
+    assert redact(text).text == text
+    low = redact(text, min_confidence="low")
+    assert low.text == "My ID is [SA_NATIONAL_ID_1]"
+    assert restore(low.text, low.mapping) == text
+
+
 def test_text_without_findings_is_unchanged():
     result = redact("nothing sensitive here, order 4829103847")
     assert result.text == "nothing sensitive here, order 4829103847"

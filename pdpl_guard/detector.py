@@ -7,9 +7,15 @@ from dataclasses import dataclass
 from typing import Iterable, Optional
 
 from .normalize import normalize_digits
-from .validators import luhn_valid, sa_iban_valid, saudi_id_kind, vat_number_format_valid
+from .validators import (
+    luhn_valid,
+    sa_iban_valid,
+    saudi_id_kind,
+    saudi_id_structure,
+    vat_number_format_valid,
+)
 
-CONFIDENCE_RANK = {"medium": 1, "high": 2}
+CONFIDENCE_RANK = {"low": 0, "medium": 1, "high": 2}
 
 _SEP = r"[  -]"
 
@@ -79,10 +85,15 @@ def _candidates(original: str, normalized: str) -> Iterable[tuple[int, Finding]]
             yield 4, Finding("PAYMENT_CARD", m.start(), m.end(), original[m.start() : m.end()], "medium")
 
     for m in _ID_RE.finditer(normalized):
-        kind = saudi_id_kind(m.group())
+        kind = saudi_id_structure(m.group())
         if kind is None:
             continue
-        conf = "high" if _has_context(_ID_CONTEXT, normalized, m.start()) else "medium"
+        if saudi_id_kind(m.group()) is None:
+            # Right shape, failed checksum: kept as "low" so callers who would
+            # rather over-redact than miss an ID can opt in.
+            conf = "low"
+        else:
+            conf = "high" if _has_context(_ID_CONTEXT, normalized, m.start()) else "medium"
         label = "SA_NATIONAL_ID" if kind == "national_id" else "SA_IQAMA"
         yield 5, Finding(label, m.start(), m.end(), original[m.start() : m.end()], conf)
 
@@ -92,7 +103,9 @@ def detect(text: str, min_confidence: str = "medium", kinds: Optional[Iterable[s
 
     Spans index into `text` exactly as given, including when it uses
     Arabic-Indic digits. `min_confidence="high"` keeps only detections with
-    strong evidence (a checksum plus context, or a mod-97 IBAN)."""
+    strong evidence (a checksum plus context, or a mod-97 IBAN).
+    `min_confidence="low"` also reports ID-shaped numbers that fail the
+    checksum, for when missing an ID is worse than over-redacting."""
     if min_confidence not in CONFIDENCE_RANK:
         raise ValueError(f"min_confidence must be one of {sorted(CONFIDENCE_RANK)}")
     wanted = set(kinds) if kinds is not None else None

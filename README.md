@@ -43,8 +43,11 @@ It is a tool, not legal advice and not a compliance certification.
   the ISO 13616 mod-97 check and the Saudi 24-character structure. A random
   24-character `SA…` string is not flagged.
 - **Context-aware confidence.** An ID right after "رقم الهوية" or "national
-  ID" is `high`; a bare checksum-valid number is `medium`. Use
-  `min_confidence="high"` when you would rather miss than over-redact.
+  ID" is `high`; a bare checksum-valid number is `medium`; an ID-shaped number
+  that fails the checksum is `low`. The default is `medium`. Use
+  `min_confidence="high"` when you would rather miss than over-redact, and
+  `min_confidence="low"` when a missed ID is worse than an over-redaction
+  (the checksum is a heuristic, see below).
 - **Same value, same placeholder**, even when it is written once with ASCII
   digits and once with Arabic-Indic digits, so a model can still reason about
   "the same account".
@@ -95,7 +98,8 @@ SA_IBAN              1.000    1.000       63
 SA_MOBILE            1.000    1.000       78
 SA_VAT_NUMBER        1.000    1.000       81
 
-random 10-digit numbers starting 1/2 flagged: 9.8% (any confidence), 0.0% (high confidence only)
+random 10-digit numbers starting 1/2 flagged: 9.8% (default), 0.0% (high confidence only)
+checksum-failing ID-shaped numbers flagged: 0.0% (default), 100.0% (min_confidence=low)
 ```
 
 Read those numbers carefully:
@@ -112,9 +116,12 @@ Read those numbers carefully:
 ## Known limitations
 
 - The ID checksum is the Luhn scheme commonly implemented for these numbers. I
-  could not find an authoritative specification to cite, so treat it as a
-  strong heuristic, not identity verification. Passing it does not mean the
-  number belongs to anyone.
+  could not find an authoritative specification to cite, and at least one
+  other ID library deliberately checks structure only for this reason, so
+  treat it as a heuristic, not identity verification. Passing it does not
+  mean the number belongs to anyone, and failing it does not prove a number is
+  not an ID, which is why checksum-failing IDs are reported as `low` instead
+  of being discarded.
 - The VAT number check is a format check only.
 - Names, addresses, and free-text descriptions are **not** detected. This is
   identifier detection, not general NLP.

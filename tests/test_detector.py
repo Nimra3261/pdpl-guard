@@ -41,9 +41,24 @@ def test_context_raises_confidence_and_min_confidence_filters():
     assert detect(f"reference {NATIONAL_ID} thanks", min_confidence="high") == []
 
 
-def test_id_with_bad_checksum_is_not_reported():
+def test_id_with_bad_checksum_is_excluded_by_default_but_reported_as_low_on_request():
+    bad_national = NATIONAL_ID[:-1] + str((int(NATIONAL_ID[-1]) + 1) % 10)
+    bad_iqama = IQAMA[:-1] + str((int(IQAMA[-1]) + 1) % 10)
+    assert detect(f"id {bad_national}") == []
+    assert detect(f"id {bad_national}", min_confidence="medium") == []
+    findings = detect(f"citizen {bad_national}, resident {bad_iqama}", min_confidence="low")
+    assert kinds(findings) == ["SA_NATIONAL_ID", "SA_IQAMA"]
+    assert {f.confidence for f in findings} == {"low"}
+
+
+def test_bad_checksum_id_keeps_low_confidence_even_with_context():
     bad = NATIONAL_ID[:-1] + str((int(NATIONAL_ID[-1]) + 1) % 10)
-    assert detect(f"id {bad}") == []
+    (finding,) = detect(f"رقم الهوية: {bad}", min_confidence="low")
+    assert finding.confidence == "low"
+
+
+def test_low_tier_does_not_report_numbers_with_the_wrong_shape():
+    assert detect("ref 3087654321 and 108765432 and 10876543210", min_confidence="low") == []
 
 
 def test_iban_with_and_without_spaces():
@@ -105,4 +120,4 @@ def test_invalid_min_confidence_rejected():
     import pytest
 
     with pytest.raises(ValueError):
-        detect("x", min_confidence="low")
+        detect("x", min_confidence="bogus")

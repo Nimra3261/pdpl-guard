@@ -4,6 +4,7 @@ from pdpl_guard.validators import (
     luhn_valid,
     sa_iban_valid,
     saudi_id_kind,
+    saudi_id_structure,
     vat_number_format_valid,
 )
 
@@ -52,6 +53,16 @@ def test_saudi_id_rejects_bad_checksum_wrong_prefix_and_length():
     assert saudi_id_kind(bad) is None
     assert saudi_id_kind(make_id("3", "23456789")) is None
     assert saudi_id_kind(good[:-1]) is None
+
+
+def test_saudi_id_structure_ignores_the_checksum():
+    good = make_id("1", "23456789")
+    bad = good[:-1] + str((int(good[-1]) + 1) % 10)
+    assert saudi_id_structure(bad) == "national_id"
+    assert saudi_id_kind(bad) is None
+    assert saudi_id_structure("2" + bad[1:]) == "iqama"
+    assert saudi_id_structure("3" + bad[1:]) is None
+    assert saudi_id_structure(bad[:-1]) is None
 
 
 def test_vat_number_format():
